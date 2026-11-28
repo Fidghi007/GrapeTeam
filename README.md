@@ -11,5 +11,9 @@ Pomáha študentovi na Slovensku pri sťahovaní z internátu zhromaždiť podmi
 ## Spustenie v termináli (VS Code)
 1. Nainštalujte závislosti:
    ```bash
+<<<<<<< HEAD
    pip install -r requirements.txt
 ## comment
+=======
+   pip install -r requirements.txt
+>>>>>>> 6a53c4fc174e1690962d471de9c576b7a7be4e2a
