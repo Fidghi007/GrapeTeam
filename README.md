@@ -12,3 +12,4 @@ Pomáha študentovi na Slovensku pri sťahovaní z internátu zhromaždiť podmi
 1. Nainštalujte závislosti:
    ```bash
    pip install -r requirements.txt
+## comment
