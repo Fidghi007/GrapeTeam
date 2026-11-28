@@ -31,4 +31,4 @@ Postavili sme funkčný prototyp od roztrúsených poznámok až po použiteľn�
 
 ## What We Learned
 - Pri AI nástrojoch pre bežný život je najdôležitejšia **transparentnosť** — používateľ potrebuje jasne vidieť, čo je overený fakt, čo chýba a čo si musí overiť sám.
-- Prakticky sme si osvojili tímovú prácu s Gitom, GitHubom a meranie úspory krokov (_Hassle Receipt_).
+- Prakticky sme si osvojili tímovú prácu s Gitom, GitHubom a meranie úspory krokov (_Hassle Receipt_). 
