@@ -38,6 +38,17 @@ def _extract_json(text: str) -> dict:
         raise
 
 
+def build_quick_snapshot(parsed: dict, missing_or_unclear: list[str]) -> dict:
+    """Pripraví stručné karty prehľadu pre používateľa a porotu."""
+    raw_snap = parsed.get("quick_snapshot") if isinstance(parsed.get("quick_snapshot"), dict) else {}
+    return {
+        "rent": str(raw_snap.get("rent") or "Neuvedené").strip(),
+        "deposit": str(raw_snap.get("deposit") or "Neuvedené").strip(),
+        "dates": str(raw_snap.get("dates") or "Neuvedené").strip(),
+        "unclear_count": len(missing_or_unclear),
+    }
+
+
 def _fallback_result(reason: str, dorm_notice: str, rental_terms: str, student_notes: str) -> dict:
     """Bezpečný záložný výstup (fallback) pri chýbajúcich dátach alebo chybe API."""
     missing = []
@@ -52,6 +63,12 @@ def _fallback_result(reason: str, dorm_notice: str, rental_terms: str, student_n
 
     return {
         "summary": "Systém pripravil bezpečný záložný návrh (fallback), pretože niektoré údaje chýbajú alebo sa nepodarilo získať plnú AI odpoveď.",
+        "quick_snapshot": {
+            "rent": "Neuvedené / na overenie",
+            "deposit": "Neuvedené / na overenie",
+            "dates": "Vyžaduje kontrolu dátumov",
+            "unclear_count": len(missing),
+        },
         "found_facts": [
             line.strip()
             for line in (dorm_notice + "\n" + rental_terms + "\n" + student_notes).splitlines()
@@ -111,10 +128,12 @@ def analyze_case(case_dir: Path) -> dict:
         raw_content = response.choices[0].message.content or ""
         parsed = _extract_json(raw_content)
 
+        missing_list = parsed.get("missing_or_unclear") or []
         return {
             "summary": parsed.get("summary", ""),
+            "quick_snapshot": build_quick_snapshot(parsed, missing_list),
             "found_facts": parsed.get("found_facts", []),
-            "missing_or_unclear": parsed.get("missing_or_unclear", []),
+            "missing_or_unclear": missing_list,
             "checklist": parsed.get("checklist", []),
             "draft_message": parsed.get("draft_message", ""),
             "human_review_note": parsed.get(

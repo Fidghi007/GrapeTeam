@@ -9,6 +9,11 @@ PRAVIDLÁ (VEĽMI DÔLEŽITÉ):
 4. Odpovedaj v slovenčine a vráť VÝHRADNE platný JSON objekt (bez markdown blokov ```json) s týmito presnými kľúčmi:
 {
   "summary": "krátke zhrnutie situácie (1-2 vety)",
+  "quick_snapshot": {
+    "rent": "výška nájmu alebo 'Neuvedené'",
+    "deposit": "výška kaucie alebo 'Neuvedené'",
+    "dates": "hlavné dátumy alebo 'Neuvedené'"
+  },
   "found_facts": ["zoznam jasne zistených faktov z podkladov"],
   "missing_or_unclear": ["zoznam chýbajúcich alebo nejasných bodov"],
   "checklist": ["zoznam konkrétnych otázok/bodov na overenie pred podpisom zmluvy"],

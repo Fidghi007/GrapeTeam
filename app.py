@@ -6,142 +6,235 @@ from analyzer import analyze_case, load_case_files
 BASE_DIR = Path(__file__).parent
 DATA_DIR = BASE_DIR / "data"
 
-st.set_page_config(page_title="Dorm-to-Flat Assistant (5-GrapeTeam)", layout="wide")
-
-st.title("Dorm-to-Flat Assistant — 5-GrapeTeam")
-st.caption(
-    "Scenár: študent na Slovensku pri vysťahovaní z internátu si overuje podmienky prenájmu a pripravuje otázky/návrh správy."
+st.set_page_config(
+    page_title="Dorm-to-Flat Assistant — 5-GrapeTeam",
+    page_icon="🏠",
+    layout="wide",
 )
 
-with st.expander("01. Zmysluplný problém (Meaningful hassle) a rozsah prototypu", expanded=False):
+st.title("🏠 Dorm-to-Flat Assistant — 5-GrapeTeam")
+st.markdown(
+    "Pomáha študentovi na Slovensku pri sťahovaní z internátu zhrnúť podmienky prenájmu, "
+    "odchytiť chýbajúce alebo nejasné údaje a pripraviť návrh na kontrolu človekom."
+)
+
+with st.expander("ℹ️ Prehľad scenára, pravidiel a mock/simulovaných častí"):
     st.markdown(
         """
-        - **Používateľ:** študent na Slovensku.
-        - **Spúšťač (trigger):** termín vysťahovania z internátu a prvé podmienky/správy k prenájmu.
-        - **Úloha:** zhrnúť údaje z viacerých textov, nájsť chýbajúce/nejasné detaily a pripraviť návrh na kontrolu človekom.
-        - **Obmedzenie (Human control):** prototyp neposkytuje právne poradenstvo; všetky výstupy majú status **Draft** a vyžadujú ľudskú kontrolu.
+        - **Kto a kedy:** študent na Slovensku po obdržaní termínu vysťahovania z internátu a prvých podmienok prenájmu.
+        - **Čo je reálne:** čítanie vstupných textov, volanie PERUN LLM so zákazom domýšľania údajov a bezpečný záložný režim (*fallback*) pri chybe alebo neúplných dátach.
+        - **Čo je mock / simulácia:** syntetické texty v priečinku `data/`, metriky v *Hassle Receipt* (`[estimated]` / `[simulated]`) a simulované potvrdenie prípravy správy (bez reálneho odoslania).
+        - **Kontrola človekom:** prototyp neposkytuje právne poradenstvo; všetky výstupy sú len **Draft** na overenie používateľom.
         """
     )
 
+st.divider()
+st.header("1. Vyberte scenár a skontrolujte podklady")
+
 scenario_choice = st.radio(
-    "02. Vyberte testovací scenár (vrátane neideálneho prípadu s chýbajúcimi údajmi):",
+    "Režim vstupných dát:",
     options=[
-        "Bežný scenár (normal_case)",
-        "Neúplný scenár — chýbajúce údaje (missing_data_case)",
+        "Bežný scenár (normal_case) — základné údaje + nejasné energie/výpoveď",
+        "Neúplný scenár (missing_data_case) — chýbajú kľúčové údaje o cene, kaucii a termínoch",
     ],
     horizontal=True,
 )
 
-case_folder = (
-    DATA_DIR / "normal_case"
-    if "normal_case" in scenario_choice
-    else DATA_DIR / "missing_data_case"
-)
+case_key = "normal_case" if "normal_case" in scenario_choice else "missing_data_case"
+case_folder = DATA_DIR / case_key
 files_data = load_case_files(case_folder)
 
 col_f1, col_f2, col_f3 = st.columns(3)
 with col_f1:
-    st.subheader("Oznámenie z internátu")
-    dorm_text = st.text_area("dorm_notice.txt", value=files_data["dorm_notice.txt"], height=140)
+    st.markdown("**📄 Oznámenie z internátu** (`dorm_notice.txt`)")
+    dorm_text = st.text_area(
+        "dorm_notice_editor",
+        value=files_data["dorm_notice.txt"],
+        height=145,
+        label_visibility="collapsed",
+    )
 with col_f2:
-    st.subheader("Podmienky / správy")
-    terms_text = st.text_area("rental_terms.txt", value=files_data["rental_terms.txt"], height=140)
+    st.markdown("**💬 Podmienky / správy** (`rental_terms.txt`)")
+    terms_text = st.text_area(
+        "rental_terms_editor",
+        value=files_data["rental_terms.txt"],
+        height=145,
+        label_visibility="collapsed",
+    )
 with col_f3:
-    st.subheader("Poznámky študenta")
-    notes_text = st.text_area("student_notes.txt", value=files_data["student_notes.txt"], height=140)
+    st.markdown("**📝 Poznámky študenta** (`student_notes.txt`)")
+    notes_text = st.text_area(
+        "student_notes_editor",
+        value=files_data["student_notes.txt"],
+        height=145,
+        label_visibility="collapsed",
+    )
 
-if st.button("Analyzovať a pripraviť návrh (Draft)", type="primary"):
+
+def build_dynamic_draft(base_draft: str, selected_items: list[str]) -> str:
+    """Prispôsobí návrh správy aktuálne zaškrtnutým bodom z kontrolného zoznamu."""
+    clean_base = (base_draft or "").strip()
+    if not selected_items:
+        return (
+            clean_base
+            or "Dobrý deň, chcel by som si s vami overiť základné podmienky prenájmu, "
+            "cenu vrátane energií, kauciu a termín obhliadky. Ďakujem."
+        )
+
+    bullets = "\n".join(f"- {item}" for item in selected_items)
+    intro = (
+        "Dobrý deň, ďakujem za informácie k prenájmu. Pred podpisom zmluvy by som si chcel "
+        "ešte upresniť tieto vybrané body:"
+    )
+    outro = "Viete mi prosím tieto body potvrdiť a navrhnúť vhodný termín obhliadky? Ďakujem."
+    return f"{intro}\n\n{bullets}\n\n{outro}"
+
+
+run_clicked = st.button("🚀 Analyzovať podklady a pripraviť DRAFT", type="primary", use_container_width=True)
+
+if run_clicked:
     temp_dir = DATA_DIR / "_current_run"
     temp_dir.mkdir(parents=True, exist_ok=True)
     (temp_dir / "dorm_notice.txt").write_text(dorm_text, encoding="utf-8")
     (temp_dir / "rental_terms.txt").write_text(terms_text, encoding="utf-8")
     (temp_dir / "student_notes.txt").write_text(notes_text, encoding="utf-8")
 
-    with st.spinner("Spracúvam podklady cez PERUN..."):
-        st.session_state["analysis_result"] = analyze_case(temp_dir)
+    with st.spinner("Analyzujem podklady a hľadám nejasnosti..."):
+        analysis = analyze_case(temp_dir)
+        st.session_state["analysis_result"] = analysis
         st.session_state["simulation_confirmed"] = False
+        st.session_state["simulation_warning"] = ""
+        run_id = st.session_state.get("run_counter", 0) + 1
+        st.session_state["run_counter"] = run_id
+        st.session_state["active_run_id"] = run_id
+        st.session_state["editable_draft_text"] = analysis.get("draft_message", "")
+        st.session_state["last_checked_signature"] = None
 
 result = st.session_state.get("analysis_result")
 
 if result:
+    run_id = st.session_state.get("active_run_id", 0)
+
     st.divider()
-    st.warning(f"**DRAFT — Vyžaduje kontrolu človekom:** {result['human_review_note']}")
+    st.header("2. Prehľad faktov, nejasností a návrh na kontrolu (DRAFT)")
+
+    st.warning(f"**STATUS: DRAFT — Vyžaduje kontrolu človekom:** {result['human_review_note']}")
 
     if result.get("summary"):
-        st.info(result["summary"])
+        st.info(f"**Zhrnutie situácie:** {result['summary']}")
+
+    snap = result.get("quick_snapshot") or {}
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Nájomné", snap.get("rent", "Neuvedené"))
+    m2.metric("Kaucia", snap.get("deposit", "Neuvedené"))
+    m3.metric("Kľúčové dátumy", snap.get("dates", "Neuvedené"))
+    m4.metric("Nejasné / chýbajúce body", snap.get("unclear_count", 0))
 
     c1, c2 = st.columns(2)
     with c1:
-        st.subheader("Nájdené fakty z podkladov")
+        st.subheader("✅ Zistené fakty z podkladov")
         facts = result.get("found_facts") or []
         if facts:
             for item in facts:
                 st.markdown(f"- {item}")
         else:
-            st.write("Žiadne jednoznačné fakty sa nenašli.")
+            st.caption("V podkladoch neboli potvrdené žiadne jednoznačné fakty.")
 
     with c2:
-        st.subheader("Chýbajúce alebo nejasné údaje (Non-ideal case)")
+        st.subheader("⚠️ Chýbajúce alebo nejasné údaje")
         missing = result.get("missing_or_unclear") or []
         if missing:
             for item in missing:
-                st.markdown(f"- ⚠️ {item}")
+                st.markdown(f"- ❗ {item}")
         else:
-            st.write("Žiadne chýbajúce body neboli označené.")
+            st.caption("Žiadne chýbajúce alebo nejasné body neboli označené.")
 
-    st.subheader("Kontrolný zoznam pred podpisom zmluvy (na overenie človekom)")
+    st.divider()
+    st.header("3. Kontrola človekom a príprava návrhu správy")
+
     checklist = result.get("checklist") or []
-    for idx, point in enumerate(checklist, start=1):
-        st.checkbox(f"{idx}. {point}", key=f"check_{idx}")
-
-    st.subheader("Návrh správy pre prenajímateľa (status: DRAFT)")
-    editable_draft = st.text_area(
-        "Upravte text pred odoslaním (odoslanie je v prototype len simulované):",
-        value=result.get("draft_message", ""),
-        height=150,
+    st.subheader("☑️ Kontrolný zoznam pred podpisom zmluvy")
+    st.caption(
+        "Zaškrtnite alebo zrušte zaškrtnutie jednotlivých bodov — návrh správy nižšie sa automaticky "
+        "prispôsobí vybraným bodom."
     )
 
-    if st.button("Potvrdiť kontrolu a simulovať prípravu na odoslanie"):
+    selected_items: list[str] = []
+    checked_indices: list[int] = []
+    for idx, point in enumerate(checklist, start=1):
+        is_checked = st.checkbox(
+            f"{idx}. {point}",
+            key=f"check_run_{run_id}_{idx}",
+        )
+        if is_checked:
+            selected_items.append(point)
+            checked_indices.append(idx)
+
+    current_signature = tuple(checked_indices)
+    if st.session_state.get("last_checked_signature") != current_signature:
+        st.session_state["last_checked_signature"] = current_signature
+        if current_signature:
+            st.session_state["editable_draft_text"] = build_dynamic_draft(
+                result.get("draft_message", ""),
+                selected_items,
+            )
+        elif st.session_state.get("draft_was_synced_once"):
+            st.session_state["editable_draft_text"] = result.get("draft_message", "")
+        if current_signature:
+            st.session_state["draft_was_synced_once"] = True
+
+    st.subheader("✉️ Návrh správy pre prenajímateľa (DRAFT)")
+    editable_draft = st.text_area(
+        "Text sa aktualizuje podľa zaškrtnutých bodov a môžete ho ďalej upraviť ručne:",
+        key="editable_draft_text",
+        height=170,
+    )
+
+    if st.button("✅ Potvrdiť kontrolu človekom (simulácia)"):
+        if checklist and len(selected_items) < len(checklist):
+            st.session_state["simulation_warning"] = (
+                f"Označili ste {len(selected_items)} z {len(checklist)} bodov kontrolného zoznamu. "
+                "Návrh je uložený v simulácii, ale niektoré body ešte nie sú odškrtnuté."
+            )
+        else:
+            st.session_state["simulation_warning"] = ""
         st.session_state["simulation_confirmed"] = True
+
+    if st.session_state.get("simulation_warning"):
+        st.warning(st.session_state["simulation_warning"])
 
     if st.session_state.get("simulation_confirmed"):
         st.success(
-            "SIMULÁCIA: Návrh bol skontrolovaný používateľom a označený ako pripravený na ručné odoslanie "
-            "(skutočný e-mail ani správa sa z aplikácie neodosielajú)."
+            "SIMULÁCIA DOKONČENÁ: Návrh prešiel kontrolou používateľa a je pripravený na ručné skopírovanie "
+            "(skutočná správa ani e-mail sa z aplikácie neodosielajú)."
         )
         st.code(editable_draft, language="text")
 
 st.divider()
-st.subheader("04. Hassle Receipt — Porovnanie pred a po (s označením pôvodu čísel)")
+st.header("4. Hassle Receipt — Porovnanie pred a po")
+st.caption("Každý údaj má označený pôvod: [estimated] = odhad pred nasadením, [simulated] = simulovaný/odhadovaný stav s prototypom.")
+
 st.table(
     [
         {
-            "Metrika": "Počet manuálnych krokov",
+            "Oblasť": "Postup krok za krokom",
+            "Pred (ručne)": "Otvoriť internát → nájsť termín → čítať správy → hľadať energie/kauciu → písať otázky [estimated]",
+            "Po (s prototypom)": "Načítať scenár → skontrolovať zvýraznené nejasnosti a upraviť DRAFT [simulated]",
+        },
+        {
+            "Oblasť": "Počet manuálnych krokov",
             "Pred (ručne)": "6 krokov [estimated]",
             "Po (s prototypom)": "2 kroky [simulated]",
         },
         {
-            "Metrika": "Aktívny čas človeka",
+            "Oblasť": "Aktívny čas človeka",
             "Pred (ručne)": "~12 minút [estimated]",
-            "Po (s prototypom)": "~3 minúty (vrátane kontroly) [simulated]",
+            "Po (s prototypom)": "~3 minúty vrátane kontroly [simulated]",
         },
         {
-            "Metrika": "Opakovaný prepis / odovzdávanie",
-            "Pred (ručne)": "3x prepisovanie medzi správami a poznámkami [estimated]",
-            "Po (s prototypom)": "1x kontrola a úprava návrhu [simulated]",
-        },
-        {
-            "Metrika": "Kontrola a opravy človekom",
-            "Pred (ručne)": "Často až dodatočne [estimated]",
-            "Po (s prototypom)": "Vždy pred potvrdením návrhu [simulated]",
+            "Oblasť": "Kontrola človekom a neistota",
+            "Pred (ručne)": "Riziko prehliadnutia údajov v zhone [estimated]",
+            "Po (s prototypom)": "Jasné označenie chýbajúcich údajov + kontrola pred potvrdením [simulated]",
         },
     ]
 )
-
-with st.expander("Čo je v prototype reálne a čo je mock / simulácia"):
-    st.markdown(
-        """
-        - **Reálne funguje:** čítanie textových súborov, volanie PERUN LLM API so štruktúrovaným výstupom a záložný režim (fallback) pri chybe alebo chýbajúcich údajoch.
-        - **Mock / simulácia:** syntetické vstupné texty v priečinku `data/`, odhadované/simulované metriky v tabuľke *Hassle Receipt* a tlačidlo simulovaného potvrdenia návrhu (bez reálneho odoslania správy).
-        """
-    )
