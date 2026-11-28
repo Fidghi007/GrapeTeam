@@ -12,6 +12,67 @@ st.set_page_config(
     layout="wide",
 )
 
+st.markdown(
+    """
+    <style>
+    .snap-card {
+        background-color: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 10px;
+        padding: 12px 14px;
+        min-height: 92px;
+        height: 100%;
+    }
+    .snap-label {
+        font-size: 0.85rem;
+        opacity: 0.78;
+        margin-bottom: 6px;
+        line-height: 1.25;
+        overflow-wrap: anywhere;
+    }
+    .snap-value {
+        font-size: 1.05rem;
+        font-weight: 600;
+        line-height: 1.35;
+        white-space: normal;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+    }
+    .snap-num {
+        font-size: 1.5rem;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+
+def render_snap_card(label: str, value: str, is_number: bool = False) -> None:
+    """Renders a metric card that wraps text cleanly without '...' truncation at any zoom."""
+    val_class = "snap-num" if is_number else "snap-value"
+    safe_label = str(label or "").replace("<", "&lt;").replace(">", "&gt;")
+    safe_value = str(value or "").replace("<", "&lt;").replace(">", "&gt;")
+    st.markdown(
+        f"""
+        <div class="snap-card">
+            <div class="snap-label">{safe_label}</div>
+            <div class="{val_class}">{safe_value}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def _is_dorm_only_item(item: str) -> bool:
+    """Filters out items that belong solely to the student's dorm rather than the landlord."""
+    low = item.lower()
+    dorm_keywords = ["internát", "internátn", "ubytovacie oddelenie", "depozit z internátu"]
+    landlord_keywords = ["byt", "prenajímateľ", "nájomn", "zmluv", "obhliadk", "kauc"]
+    return any(k in low for k in dorm_keywords) and not any(k in low for k in landlord_keywords)
+
+
 st.title("🏠 Dorm-to-Flat Assistant — 5-GrapeTeam")
 st.markdown(
     "Pomáha študentovi na Slovensku pri sťahovaní z internátu zhrnúť podmienky prenájmu, "
@@ -73,20 +134,23 @@ with col_f3:
 
 def build_dynamic_draft(base_draft: str, selected_items: list[str]) -> str:
     """Prispôsobí návrh správy aktuálne zaškrtnutým bodom z kontrolného zoznamu."""
-    clean_base = (base_draft or "").strip()
-    if not selected_items:
+    filtered_items = [item for item in selected_items if not _is_dorm_only_item(item)]
+    if not filtered_items:
         return (
-            clean_base
-            or "Dobrý deň, chcel by som si s vami overiť základné podmienky prenájmu, "
-            "cenu vrátane energií, kauciu a termín obhliadky. Ďakujem."
+            "Ahoj / dobrý deň, ponuka na byt ma veľmi zaujala a podmienky znejú super. "
+            "Veľmi rád by som sa s vami dohodol na obhliadke bytu a osobnom stretnutí, "
+            "aby sme si všetko v pokoji prešli. Kedy by vám to prosím vyhovovalo? Ďakujem!"
         )
 
-    bullets = "\n".join(f"- {item}" for item in selected_items)
+    bullets = "\n".join(f"- {item}" for item in filtered_items)
     intro = (
-        "Dobrý deň, ďakujem za informácie k prenájmu. Pred podpisom zmluvy by som si chcel "
-        "ešte upresniť tieto vybrané body:"
+        "Dobrý deň, ďakujem za ponuku na byt — veľmi ma zaujala! "
+        "Pred podpisom zmluvy by som si s vami rád overil tieto vybrané body:"
     )
-    outro = "Viete mi prosím tieto body potvrdiť a navrhnúť vhodný termín obhliadky? Ďakujem."
+    outro = (
+        "Zároveň by som sa veľmi rád dohodol na obhliadke bytu a osobnom stretnutí. "
+        "Kedy by sa vám to prosím hodilo? Ďakujem!"
+    )
     return f"{intro}\n\n{bullets}\n\n{outro}"
 
 
@@ -125,11 +189,16 @@ if result:
 
     snap = result.get("quick_snapshot") or {}
     m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Nájomné", snap.get("rent", "Neuvedené"))
-    m2.metric("Kaucia", snap.get("deposit", "Neuvedené"))
-    m3.metric("Kľúčové dátumy", snap.get("dates", "Neuvedené"))
-    m4.metric("Nejasné / chýbajúce body", snap.get("unclear_count", 0))
+    with m1:
+        render_snap_card("Nájomné", snap.get("rent", "Neuvedené"))
+    with m2:
+        render_snap_card("Kaucia", snap.get("deposit", "Neuvedené"))
+    with m3:
+        render_snap_card("Kľúčové dátumy", snap.get("dates", "Neuvedené"))
+    with m4:
+        render_snap_card("Nejasné / chýbajúce body", str(snap.get("unclear_count", 0)), is_number=True)
 
+    st.write("")
     c1, c2 = st.columns(2)
     with c1:
         st.subheader("✅ Zistené fakty z podkladov")
@@ -152,11 +221,12 @@ if result:
     st.divider()
     st.header("3. Kontrola človekom a príprava návrhu správy")
 
-    checklist = result.get("checklist") or []
+    raw_checklist = result.get("checklist") or []
+    checklist = [item for item in raw_checklist if not _is_dorm_only_item(item)]
     st.subheader("☑️ Kontrolný zoznam pred podpisom zmluvy")
     st.caption(
-        "Zaškrtnite alebo zrušte zaškrtnutie jednotlivých bodov — návrh správy nižšie sa automaticky "
-        "prispôsobí vybraným bodom."
+        "Zaškrtnite alebo zrušte zaškrtnutie bodov týkajúcich sa bytu a zmluvy — návrh správy nižšie "
+        "sa automaticky prispôsobí vybraným bodom."
     )
 
     selected_items: list[str] = []
