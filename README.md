@@ -12,6 +12,6 @@ Pomáha študentovi na Slovensku pri sťahovaní z internátu zhromaždiť podmi
 ## Spustenie v termináli (VS Code)
 1. Nainštalujte závislosti:
    ```bash
-   pip install -r requirements.txt
+   py -m pip install -r requirements.txt
    # alebo (na Windows, ak príkaz pip nie je v PATH):
    py -m pip install streamlit requests pypdf python-docx beautifulsoup4
