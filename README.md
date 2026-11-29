@@ -15,3 +15,5 @@ Pomáha študentovi na Slovensku pri sťahovaní z internátu zhromaždiť podmi
    py -m pip install -r requirements.txt
    # alebo (na Windows, ak príkaz pip nie je v PATH):
    py -m pip install streamlit requests pypdf python-docx beautifulsoup4
+   # Príkaz na spustenie programu
+   py -m streamlit run app.py
