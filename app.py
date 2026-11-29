@@ -667,6 +667,50 @@ with tab_compare:
         "vyhodnotí proti rovnakému oznámeniu z internátu a poznámkam študenta."
     )
 
+    compare_scenario_options = [
+        NO_SCENARIO_OPTION,
+        "Bežný scenár (normal_case) — základné údaje + nejasné energie/výpoveď",
+        "Neúplný scenár (missing_data_case) — chýbajú kľúčové údaje o cene, kaucii a termínoch",
+    ]
+
+    if "compare_scenario_radio" not in st.session_state:
+        st.session_state["compare_scenario_radio"] = NO_SCENARIO_OPTION
+    if "last_applied_compare_scenario" not in st.session_state:
+        st.session_state["last_applied_compare_scenario"] = NO_SCENARIO_OPTION
+    if "compare_flat_a_text" not in st.session_state:
+        st.session_state["compare_flat_a_text"] = ""
+    if "compare_flat_b_text" not in st.session_state:
+        st.session_state["compare_flat_b_text"] = ""
+
+    compare_scenario_choice = st.radio(
+        "Režim vstupných dát pre porovnanie bytov:",
+        options=compare_scenario_options,
+        key="compare_scenario_radio",
+        horizontal=True,
+    )
+
+    if compare_scenario_choice != st.session_state["last_applied_compare_scenario"]:
+        st.session_state["last_applied_compare_scenario"] = compare_scenario_choice
+        if "normal_case" in compare_scenario_choice or "missing_data_case" in compare_scenario_choice:
+            case_key = "normal_case" if "normal_case" in compare_scenario_choice else "missing_data_case"
+            loaded = load_case_files(DATA_DIR / case_key)
+            base_terms = loaded["rental_terms.txt"]
+            st.session_state["compare_flat_a_text"] = (
+                f"Ponuka A ({case_key}):\n{base_terms}"
+            )
+            st.session_state["compare_flat_b_text"] = (
+                f"Ponuka B (alternatíva k {case_key}):\n"
+                "Celkové mesačné nájomné je 540 EUR vrátane fixných energií (440 EUR nájom + 100 EUR energie). "
+                "Vratná kaucia 440 EUR, zmluva na 1 rok od 12.06.2027 s výpovednou lehotou 1 mesiac a odovzdávacím protokolom."
+            )
+            st.session_state["compare_flat_a_status"] = f"Načítaný scenár: {case_key}"
+            st.session_state["compare_flat_b_status"] = f"Načítaný scenár: {case_key}"
+        elif compare_scenario_choice == NO_SCENARIO_OPTION:
+            st.session_state["compare_flat_a_text"] = ""
+            st.session_state["compare_flat_b_text"] = ""
+            st.session_state["compare_flat_a_status"] = ""
+            st.session_state["compare_flat_b_status"] = ""
+
     comp_dorm = st.text_area(
         "📄 Spoločné oznámenie z internátu / termín sťahovania (voliteľné):",
         value="Ubytovanie na internáte končí 15.06.2027 do 10:00. Vratný depozit 100 EUR.",
@@ -687,10 +731,7 @@ with tab_compare:
         flat_a_text = render_source_input(
             slot_key="compare_flat_a",
             label="Podmienky / inzerát / zmluva — Byt A",
-            initial_text=(
-                "1-izbový byt blízko centra. Nájomné je 480 EUR mesačne, energie nie sú v správe presne uvedené. "
-                "Kaucia je 1 mesačný nájom, nástup od 10.06.2027. Výpovedná lehota nie je spomenutá."
-            ),
+            initial_text="",
             height=135,
         )
     with cb:
@@ -698,10 +739,7 @@ with tab_compare:
         flat_b_text = render_source_input(
             slot_key="compare_flat_b",
             label="Podmienky / inzerát / zmluva — Byt B",
-            initial_text=(
-                "Garsónka na Terase. Celkové mesačné nájomné je 540 EUR vrátane fixných energií (440 EUR nájom + 100 EUR energie). "
-                "Vratná kaucia 440 EUR, zmluva na 1 rok od 12.06.2027 s výpovednou lehotou 1 mesiac a odovzdávacím protokolom."
-            ),
+            initial_text="",
             height=135,
         )
 
