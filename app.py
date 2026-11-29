@@ -21,6 +21,7 @@ except Exception:
 
 BASE_DIR = Path(__file__).parent
 DATA_DIR = BASE_DIR / "data"
+NO_SCENARIO_OPTION = "Bez scenára (vlastné údaje / odkaz / súbor)"
 
 st.set_page_config(
     page_title="Dorm-to-Flat Assistant — 5-GrapeTeam",
@@ -269,18 +270,17 @@ def fetch_text_from_listing_url(url: str) -> tuple[str, str]:
 def render_source_input(
     slot_key: str,
     label: str,
-    default_text: str,
+    initial_text: str = "",
     height: int = 145,
 ) -> str:
     """Renders text input, rental listing URL importer, or contract file uploader for a source slot."""
     st.markdown(f"**{label}**")
     state_text_key = f"{slot_key}_text"
     state_status_key = f"{slot_key}_status"
-    state_loaded_default_key = f"{slot_key}_loaded_default"
 
-    if state_loaded_default_key not in st.session_state or st.session_state[state_loaded_default_key] != default_text:
-        st.session_state[state_loaded_default_key] = default_text
-        st.session_state[state_text_key] = default_text
+    if state_text_key not in st.session_state:
+        st.session_state[state_text_key] = initial_text
+    if state_status_key not in st.session_state:
         st.session_state[state_status_key] = ""
 
     mode = st.radio(
@@ -420,11 +420,11 @@ render_info_box(
 with st.expander("ℹ️ Prehľad scenára, architektúry dôvery a mock/simulovaných častí"):
     st.markdown(
         """
-        - **Kto a kedy:** študent na Slovensku po obdržaní termínu vysťahovania z internátu a prvých podmienok prenájmu.
-        - **Tok spracovania:** `Vstupné texty / odkaz / zmluva` → `Deterministický audit (rozpočet, dátumy, červené vlajky)` → `PERUN LLM (štruktúrovanie bez domýšľania)` → `Kontrola človekom a úprava DRAFT` → `Export / simulácia`.
-        - **Čo je reálne:** načítanie textu, odkazov alebo súborov (.txt, .md, .pdf, .docx), kontrola dátumov a rozpočtu, volanie PERUN LLM, bezpečný *fallback* a export `.txt` prehľadu.
-        - **Čo je mock / simulácia:** syntetické texty v priečinku `data/`, metriky v *Hassle Receipt* (`[estimated]` / `[simulated]`) a simulované potvrdenie prípravy správy (bez reálneho odoslania).
-        - **Kontrola človekom:** prototyp neposkytuje právne poradenstvo; všetky výstupy sú len **Draft** na overenie používateľom.
+- **Kto a kedy:** študent na Slovensku po obdržaní termínu vysťahovania z internátu a prvých podmienok prenájmu.
+- **Tok spracovania:** `Vstupné texty / odkaz / zmluva` → `Deterministický audit (rozpočet, dátumy, červené vlajky)` → `PERUN LLM (štruktúrovanie bez domýšľania)` → `Kontrola človekom a úprava DRAFT` → `Export / simulácia`.
+- **Čo je reálne:** načítanie textu, odkazov alebo súborov (.txt, .md, .pdf, .docx), kontrola dátumov a rozpočtu, volanie PERUN LLM, bezpečný *fallback* a export `.txt` prehľadu.
+- **Čo je mock / simulácia:** syntetické texty v priečinku `data/`, metriky v *Hassle Receipt* (`[estimated]` / `[simulated]`) a simulované potvrdenie prípravy správy (bez reálneho odoslania).
+- **Kontrola človekom:** prototyp neposkytuje právne poradenstvo; všetky výstupy sú len **Draft** na overenie používateľom.
         """
     )
 
@@ -436,25 +436,51 @@ tab_single, tab_compare = st.tabs([
 with tab_single:
     st.header("1. Vyberte scenár a skontrolujte podklady")
 
+    scenario_options = [
+        NO_SCENARIO_OPTION,
+        "Bežný scenár (normal_case) — základné údaje + nejasné energie/výpoveď",
+        "Neúplný scenár (missing_data_case) — chýbajú kľúčové údaje o cene, kaucii a termínoch",
+    ]
+
+    if "single_scenario_radio" not in st.session_state:
+        st.session_state["single_scenario_radio"] = NO_SCENARIO_OPTION
+    if "last_applied_scenario" not in st.session_state:
+        st.session_state["last_applied_scenario"] = NO_SCENARIO_OPTION
+    if "dorm_notice_editor" not in st.session_state:
+        st.session_state["dorm_notice_editor"] = ""
+    if "single_terms_text" not in st.session_state:
+        st.session_state["single_terms_text"] = ""
+    if "student_notes_editor" not in st.session_state:
+        st.session_state["student_notes_editor"] = ""
+
     scenario_choice = st.radio(
         "Režim vstupných dát:",
-        options=[
-            "Bežný scenár (normal_case) — základné údaje + nejasné energie/výpoveď",
-            "Neúplný scenár (missing_data_case) — chýbajú kľúčové údaje o cene, kaucii a termínoch",
-        ],
+        options=scenario_options,
+        key="single_scenario_radio",
         horizontal=True,
     )
 
-    case_key = "normal_case" if "normal_case" in scenario_choice else "missing_data_case"
-    case_folder = DATA_DIR / case_key
-    files_data = load_case_files(case_folder)
+    if scenario_choice != st.session_state["last_applied_scenario"]:
+        st.session_state["last_applied_scenario"] = scenario_choice
+        if "normal_case" in scenario_choice or "missing_data_case" in scenario_choice:
+            case_key = "normal_case" if "normal_case" in scenario_choice else "missing_data_case"
+            loaded = load_case_files(DATA_DIR / case_key)
+            st.session_state["dorm_notice_editor"] = loaded["dorm_notice.txt"]
+            st.session_state["single_terms_text"] = loaded["rental_terms.txt"]
+            st.session_state["student_notes_editor"] = loaded["student_notes.txt"]
+            st.session_state["single_terms_status"] = f"Načítaný predpripravený scenár: {case_key}"
+        elif scenario_choice == NO_SCENARIO_OPTION:
+            st.session_state["dorm_notice_editor"] = ""
+            st.session_state["single_terms_text"] = ""
+            st.session_state["student_notes_editor"] = ""
+            st.session_state["single_terms_status"] = ""
 
     col_f1, col_f2, col_f3 = st.columns(3)
     with col_f1:
         st.markdown("**📄 Oznámenie z internátu / termín vysťahovania (voliteľné)**")
         dorm_text = st.text_area(
             "dorm_notice_editor",
-            value=files_data["dorm_notice.txt"],
+            key="dorm_notice_editor",
             placeholder="Voliteľné — napr. kedy končí internát alebo aký máte cieľový termín sťahovania...",
             height=145,
             label_visibility="collapsed",
@@ -463,14 +489,15 @@ with tab_single:
         terms_text = render_source_input(
             slot_key="single_terms",
             label="💬 Podmienky / zmluva / inzerát",
-            default_text=files_data["rental_terms.txt"],
+            initial_text="",
             height=145,
         )
     with col_f3:
         st.markdown("**📝 Poznámky študenta** (`student_notes.txt`)")
         notes_text = st.text_area(
             "student_notes_editor",
-            value=files_data["student_notes.txt"],
+            key="student_notes_editor",
+            placeholder="Napr. rozpočet, preferovaný termín nástupu alebo otázky na prenajímateľa...",
             height=145,
             label_visibility="collapsed",
         )
@@ -660,7 +687,7 @@ with tab_compare:
         flat_a_text = render_source_input(
             slot_key="compare_flat_a",
             label="Podmienky / inzerát / zmluva — Byt A",
-            default_text=(
+            initial_text=(
                 "1-izbový byt blízko centra. Nájomné je 480 EUR mesačne, energie nie sú v správe presne uvedené. "
                 "Kaucia je 1 mesačný nájom, nástup od 10.06.2027. Výpovedná lehota nie je spomenutá."
             ),
@@ -671,7 +698,7 @@ with tab_compare:
         flat_b_text = render_source_input(
             slot_key="compare_flat_b",
             label="Podmienky / inzerát / zmluva — Byt B",
-            default_text=(
+            initial_text=(
                 "Garsónka na Terase. Celkové mesačné nájomné je 540 EUR vrátane fixných energií (440 EUR nájom + 100 EUR energie). "
                 "Vratná kaucia 440 EUR, zmluva na 1 rok od 12.06.2027 s výpovednou lehotou 1 mesiac a odovzdávacím protokolom."
             ),
