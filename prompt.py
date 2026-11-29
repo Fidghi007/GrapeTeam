@@ -16,6 +16,11 @@ PRAVIDLÁ (VEĽMI DÔLEŽITÉ):
     "deposit": "výška kaucie alebo 'Neuvedené'",
     "dates": "hlavné dátumy alebo 'Neuvedené'"
   },
+  "risk_audit": {
+    "budget_status": "stručné porovnanie celkových mesačných nákladov s rozpočtom študenta alebo poznámka, že údaje chýbajú",
+    "date_gap_status": "stručné porovnanie termínu odchodu z internátu a nástupu do bytu (prekryv / medzera / chýba dátum)",
+    "red_flags": ["zoznam najdôležitejších rizík alebo varovaní pre študenta (max 4 body)"]
+  },
   "found_facts": ["zoznam jasne zistených faktov z podkladov"],
   "missing_or_unclear": ["zoznam chýbajúcich alebo nejasných bodov"],
   "checklist": ["zoznam konkrétnych otázok/bodov k bytu a zmluve pre prenajímateľa (bez vecí týkajúcich sa internátu)"],
